@@ -4,13 +4,16 @@ ops  <- gsub("[0-9]", "", x)
 vals <- lapply(strsplit(gsub("[^0-9]", "", x), ""), strtoi)
 
 # define custom functions
-append <- \(val, A, B) if(val) strtoi(paste0(val, A)) else A
-mult   <- \(val, A, B) prod(val, A)
-div    <- \(val, A, B) floor(val / A)
-arrow  <- \(val, A, B) strtoi(gsub(A, B, val))
-oct    <- \(val, A, B) strtoi(as.octmode(val))
-bksp   <- \(val, A, B) if(nchar(val) - 1) strtoi(substr(val, 1, nchar(val) - 1)) else 0
+check_new <- \(new, old) if(nchar(new) > 4) old else new
 
+append <- \(val, A, B) check_new(strtoi(paste0(val, A), 10), val)
+mult   <- \(val, A, B) check_new(prod(val, A), val)
+div    <- \(val, A, B) floor(val / A)
+arrow  <- \(val, A, B) strtoi(gsub(A, B, val), 10)
+oct    <- \(val, A, B) check_new(strtoi(as.octmode(val), 10), val)
+bksp   <- \(val, A, B) if(nchar(val) - 1) strtoi(substr(val, 1, nchar(val) - 1), 10) else 0
+
+# map operation to button press
 press <- function(op, val, A = NULL, B = NULL) {
   fun <- switch(op,
                 "->"   = arrow,
@@ -22,23 +25,22 @@ press <- function(op, val, A = NULL, B = NULL) {
   fun(val, A, B)
 }
 
-# part 1
-all_vals <- vector("list", 3)
+# run presses until out of unique values
+all_vals <- vector("list", 1)
+start    <- 0
+i        <- 1
 
-for(npress in 1:3) {
-  comb_ix   <- t(expand.grid(rep(list(1:length(ops)), npress)))
-  final_val <- vector("integer", ncol(comb_ix))
-
-  for(ix in 1:ncol(comb_ix)) {
-    val <- 0
-
-    for(i in comb_ix[, ix]) {
-      val <- press(ops[i], val, vals[[i]][1], vals[[i]][2])
-    }
-    final_val[ix] <- val
-  }
-  all_vals[[npress]] <- final_val
+while(length(start)) {
+  combs    <- setNames(expand.grid(start, 1:length(ops)), c("val", "ix"))
+  new_vals <- apply(combs, 1, \(r)
+                      press(ops[r[2]], r[1], vals[[r[2]]][1], vals[[r[2]]][2]))
+  u_vals   <- unique(new_vals)
+  start <- all_vals[[i]] <- setdiff(unique(new_vals), c(0, unlist(all_vals)))
+  i <- i + 1
 }
 
+# part 1
+sum(unlist(all_vals[1:3]))
 
-sum(unique(unlist(all_vals)))
+# part 2
+sum(unlist(all_vals))
